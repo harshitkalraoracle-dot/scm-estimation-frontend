@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Redwood Adoption Estimator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+:root {
+  --primary:#1a73e8;
+  --success:#4caf50;
+  --warning:#ff9800;
+  --danger:#f44336;
+  --light:#f5f7fa;
+  --dark:#202124;
+}
+body {
+  font-family:'Segoe UI',Tahoma,sans-serif;
+  background:var(--light);
+  margin:0;
+}
+.header {
+  background:var(--primary);
+  color:#fff;
+  padding:16px 20px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+.header h2 { margin:0; }
+.user-badge {
+  background:rgba(255,255,255,0.2);
+  padding:6px 12px;
+  border-radius:20px;
+  font-size:14px;
+}
+.login-container {
+  max-width:400px;
+  margin:100px auto;
+  padding:32px;
+  background:#fff;
+  border-radius:12px;
+  box-shadow:0 4px 12px rgba(0,0,0,0.1);
+}
+.login-container h3 {
+  margin-top:0;
+  color:var(--primary);
+}
+.login-container input {
+  width:100%;
+  padding:12px;
+  margin:8px 0;
+  border:1px solid #ddd;
+  border-radius:6px;
+  box-sizing:border-box;
+}
+.login-container button {
+  width:100%;
+  padding:12px;
+  margin:8px 0;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+  font-size:16px;
+  font-weight:600;
+}
+.btn-user {
+  background:var(--success);
+  color:#fff;
+}
+.btn-admin {
+  background:var(--primary);
+  color:#fff;
+}
+.btn-logout {
+  background:var(--danger);
+  color:#fff;
+  padding:8px 16px;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+}
+.dashboard {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:12px;
+  padding:16px;
+  background:#fff;
+}
+.dashboard input {
+  width:100%;
+  padding:8px;
+  border:1px solid #ddd;
+  border-radius:4px;
+  box-sizing:border-box;
+}
+.tabs {
+  display:flex;
+  background:#f1f3f5;
+  padding:0 20px;
+  border-bottom:1px solid #ddd;
+  flex-wrap:wrap;
+}
+.tab {
+  padding:12px 20px;
+  cursor:pointer;
+  font-weight:600;
+  user-select:none;
+}
+.tab.active {
+  color:var(--primary);
+  border-bottom:3px solid var(--primary);
+}
+.tab-content {
+  display:none;
+  padding:20px;
+}
+.tab-content.active { display:block; }
+.section {
+  margin-bottom:24px;
+  border-radius:8px;
+  overflow:hidden;
+  box-shadow:0 1px 4px rgba(0,0,0,0.08);
+  background:#fff;
+}
+.section-header {
+  padding:12px 16px;
+  font-weight:bold;
+  background:#f5f9ff;
+  border-bottom:1px solid #ccc;
+}
+table {
+  width:100%;
+  border-collapse:collapse;
+}
+th,td {
+  padding:8px;
+  border:1px solid #ddd;
+  text-align:center;
+}
+th { background:#f5f9ff; font-weight:600; }
+td.task-name { text-align:left; font-weight:500; }
+td.task-details { text-align:left; font-size:13px; color:#555; }
+input[type="number"] {
+  width:80px;
+  padding:4px;
+  text-align:center;
+  border:1px solid #ddd;
+  border-radius:4px;
+}
+button.download {
+  margin:24px auto;
+  display:block;
+  padding:12px 28px;
+  background:var(--success);
+  color:#fff;
+  border:none;
+  border-radius:6px;
+  font-size:16px;
+  cursor:pointer;
+  font-weight:600;
+}
+button.download:hover {
+  background:#45a049;
+}
+.admin-controls {
+  background:#fff3e0;
+  padding:20px;
+  margin-bottom:20px;
+  border-radius:8px;
+  border:2px dashed var(--warning);
+}
+.admin-controls h3 {
+  margin-top:0;
+  color:var(--warning);
+}
+.file-input-wrapper {
+  margin:16px 0;
+}
+.file-input-wrapper input[type="file"] {
+  padding:8px;
+  border:1px solid #ddd;
+  border-radius:4px;
+  width:100%;
+  box-sizing:border-box;
+}
+.btn-upload {
+  background:var(--warning);
+  color:#fff;
+  padding:10px 20px;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+  font-weight:600;
+  margin-top:10px;
+}
+.module-toggle-btn {
+  padding:4px 12px;
+  border:none;
+  border-radius:12px;
+  cursor:pointer;
+  font-weight:600;
+  transition:all 0.2s;
+}
+.module-toggle-btn.selected {
+  background:#e6f4ea;
+  color:#137333;
+}
+.module-toggle-btn.unselected {
+  background:#fce8e6;
+  color:#c5221f;
+}
+.hidden { display:none; }
+.error-message {
+  color:var(--danger);
+  font-size:14px;
+  margin:10px 0;
+  text-align:center;
+}
+.loading {
+  text-align: center;
+  padding: 20px;
+  color: var(--primary);
+}
+</style>
+</head>
+
+<body>
+
+<div id="loginScreen" class="login-container">
+  <h3>Redwood Adoption Estimator</h3>
+  <p>Enter your credentials:</p>
+  <input type="text" id="loginUsername" placeholder="Username" onkeypress="if(event.key==='Enter')login()">
+  <input type="password" id="loginPassword" placeholder="Password" onkeypress="if(event.key==='Enter')login()">
+  <button class="btn-admin" onclick="login()">Login</button>
+  <div id="loginError" class="error-message hidden">Invalid username or password.</div>
+</div>
+
+<div id="appScreen" class="hidden">
+  <div class="header">
+    <h2>Redwood Adoption Estimator</h2>
+    <div style="display:flex;gap:12px;align-items:center;">
+      <span class="user-badge" id="userBadge"></span>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="dashboard">
+    <div>
+      <label>Customer Name</label>
+      <input id="customerName" value="Global Enterprises"/>
+    </div>
+    <div>
+      <label>Modules Selected</label>
+      <input id="moduleCount" readonly/>
+    </div>
+    <div>
+      <label>Products Selected</label>
+      <input id="productCount" readonly/>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabsContainer"></div>
+
+  <div id="selector" class="tab-content">
+    <div id="productContainer"></div>
+  </div>
+
+  <div id="estimation" class="tab-content">
+    <div id="formContainer"></div>
+    <button class="download" onclick="downloadEstimation()">📥 Download Estimation Report</button>
+  </div>
+
+  <div id="admin" class="tab-content">
+    <div class="admin-controls">
+      <h3>👥 User Management</h3>
+      <div id="userList"></div>
+    </div>
+    
+    <h3>Current Configuration (Editable)</h3>
+    <div id="adminContainer"></div>
+    <button class="download" onclick="downloadEstimation()">📥 Download Estimation Report</button>
+  </div>
+</div>
+
+<script>
+// ======================
+// CONFIGURATION
+// ======================
+const API_BASE = 'https://apex.oraclecorp.com/pls/apex/cssscm/api';
+let currentUser = null;
+let selectedModules = new Set();
+let personalizationCounts = {};
+let CONFIG = {
+  overview: [],
+  products: {},
+  hypercare: []
+};
+
+// ======================
+// PRODUCTS & MODULES (static data)
+// ======================
+const PRODUCTS = [
+  { name: "SCM Common Components", weight: 0.5 },
+  { name: "Inventory Management", weight: 1.2 },
+  { name: "Maintenance", weight: 1.2 },
+  { name: "Manufacturing", weight: 1.5 },
+  { name: "Order Management", weight: 1.0 },
+  { name: "Collaboration Messaging Framework", weight: 1.0 },
+  { name: "Procurement", weight: 1.0 },
+  { name: "Product Hub", weight: 1.0 },
+  { name: "Purchasing", weight: 1.0 },
+  { name: "Quality Management", weight: 1.1 },
+  { name: "Self Service Procurement & RSSP", weight: 1.0 },
+  { name: "Supply Chain Collaboration", weight: 1.0 },
+  { name: "Supply Chain Orchestration", weight: 1.1 },
+  { name: "Supply Chain Planning", weight: 1.2 }
+];
+
+const MODULES = [
+  { name: "SCM Common Components", count: 1, product: "SCM Common Components" },
+  { name: "Configuration and Extensibility", count: 1, product: "SCM Common Components" },
+  { name: "Journeys", count: 3, product: "SCM Common Components" },
+  { name: "Advanced Inventory Management", count: 8, product: "Inventory Management" },
+  { name: "Configure to order", count: 1, product: "Inventory Management" },
+  { name: "Cost Management", count: 43, product: "Inventory Management" },
+  { name: "E-signatures & E- records", count: 2, product: "Inventory Management" },
+  { name: "Fiscal Document Capture", count: 5, product: "Inventory Management" },
+  { name: "Intrastat", count: 2, product: "Inventory Management" },
+  { name: "Inventory Management", count: 68, product: "Inventory Management" },
+  { name: "Land Cost Management", count: 12, product: "Inventory Management" },
+  { name: "Mobile Inventory", count: 18, product: "Inventory Management" },
+  { name: "Product Recall Management", count: 1, product: "Inventory Management" },
+  { name: "Receipt Accounting", count: 6, product: "Inventory Management" },
+  { name: "Receiving", count: 25, product: "Inventory Management" },
+  { name: "Shipping", count: 14, product: "Inventory Management" },
+  { name: "Supply Chain Financial Orchestration", count: 8, product: "Inventory Management" },
+  { name: "Maintenance", count: 22, product: "Maintenance" },
+  { name: "Service Logistics", count: 11, product: "Maintenance" },
+  { name: "Flow Manufacturing", count: 7, product: "Manufacturing" },
+  { name: "Kanban", count: 3, product: "Manufacturing" },
+  { name: "Manufacturing", count: 38, product: "Manufacturing" },
+  { name: "Smart Operations", count: 36, product: "Manufacturing" },
+  { name: "Channel Revenue Management", count: 9, product: "Order Management" },
+  { name: "Configration", count: 3, product: "Order Management" },
+  { name: "Global Order Promising", count: 13, product: "Order Management" },
+  { name: "Order Management", count: 26, product: "Order Management" },
+  { name: "Pricing", count: 18, product: "Order Management" },
+  { name: "Collaboration Messaging Framework", count: 19, product: "Collaboration Messaging Framework" },
+  { name: "Common Procurement", count: 3, product: "Procurement" },
+  { name: "External Purchase Prices", count: 3, product: "Procurement" },
+  { name: "Procurement Contracts", count: 2, product: "Procurement" },
+  { name: "Sourcing", count: 38, product: "Procurement" },
+  { name: "Spend Classification", count: 2, product: "Procurement" },
+  { name: "SQM", count: 4, product: "Procurement" },
+  { name: "Supplier Model", count: 14, product: "Procurement" },
+  { name: "Supplier Portal", count: 3, product: "Procurement" },
+  { name: "Supplier Qualification Management", count: 6, product: "Procurement" },
+  { name: "Product Management", count: 15, product: "Product Hub" },
+  { name: "Product Development", count: 7, product: "Product Hub" },
+  { name: "Product Development & Product Hub Common", count: 2, product: "Product Hub" },
+  { name: "Product Hub", count: 3, product: "Product Hub" },
+  { name: "Product Lifecycle Management Common", count: 3, product: "Product Hub" },
+  { name: "Purchasing", count: 65, product: "Purchasing" },
+  { name: "Quality Inspection Management", count: 11, product: "Quality Management" },
+  { name: "Redwood Self Service Procurement", count: 75, product: "Self Service Procurement & RSSP" },
+  { name: "Self Service Procurement", count: 3, product: "Self Service Procurement & RSSP" },
+  { name: "Responsive Self Service Procurement", count: 32, product: "Self Service Procurement & RSSP" },
+  { name: "Supply Chain Collaboration", count: 12, product: "Supply Chain Collaboration" },
+  { name: "Supply Chain Orchestration", count: 25, product: "Supply Chain Orchestration" },
+  { name: "Backlog Management", count: 5, product: "Supply Chain Planning" },
+  { name: "Demand Management", count: 34, product: "Supply Chain Planning" },
+  { name: "Replenishment Planning", count: 40, product: "Supply Chain Planning" },
+  { name: "Sales and Operations Planning", count: 39, product: "Supply Chain Planning" },
+  { name: "Supply Planning", count: 57, product: "Supply Chain Planning" }
+];
+
+// ======================
+// AUTHENTICATION
+// ======================
+async function login() {
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const errorDiv = document.getElementById('loginError');
+
+  if (!username || !password) {
+    errorDiv.textContent = 'Please enter both username and password.';
+    errorDiv.classList.remove('hidden');
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ username, password })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      currentUser = data;
+      localStorage.setItem('redwoodUser', JSON.stringify(data));
+      initializeApp();
+    } else {
+      errorDiv.textContent = data.error || 'Login failed.';
+      errorDiv.classList.remove('hidden');
+    }
+  } catch (err) {
+    errorDiv.textContent = 'Network error. Please try again.';
+    errorDiv.classList.remove('hidden');
+    console.error(err);
+  }
+}
+
+function logout() {
+  currentUser = null;
+  localStorage.removeItem('redwoodUser');
+  document.getElementById('loginScreen').classList.remove('hidden');
+  document.getElementById('appScreen').classList.add('hidden');
+  document.getElementById('loginUsername').value = '';
+  document.getElementById('loginPassword').value = '';
+}
+
+// ======================
+// APP INITIALIZATION
+// ======================
+function initializeApp() {
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('appScreen').classList.remove('hidden');
+  
+  const badge = document.getElementById('userBadge');
+  badge.textContent = currentUser.role === 'ADMIN' ? '👤 Admin' : '👤 User';
+  
+  // Set up tabs
+  const tabs = currentUser.role === 'ADMIN' 
+    ? ['selector', 'estimation', 'admin'] 
+    : ['selector', 'estimation'];
+  renderTabs(tabs);
+  
+  // Load system config first
+  loadSystemConfig().then(() => {
+    // Then try to load user's latest config
+    loadUserConfig().finally(() => {
+      renderSelector();
+      renderEstimation();
+      activateTab('selector');
+    });
+  });
+}
+
+async function loadSystemConfig() {
+  try {
+    const res = await fetch(`${API_BASE}/system-config`);
+    const data = await res.json();
+    CONFIG.overview = JSON.parse(data.DEFAULT_OVERVIEW || '[]');
+    CONFIG.hypercare = JSON.parse(data.DEFAULT_HYPERCARE || '[]');
+  } catch (err) {
+    console.warn('Using fallback defaults');
+    CONFIG.overview = [
+      { name:"Discussion", detail:"Multiple Discussions with Customer educating on Redwood Process", nonProd:4, prod:4, qty:1 },
+      { name:"Documentation", detail:"CWB's, Impact Assessment Document, Adoption Document", nonProd:8, prod:8, qty:1 },
+      { name:"Demo / Review", detail:"Walk Through of Feature Before and After Adoption", nonProd:4, prod:4, qty:1 }
+    ];
+    CONFIG.hypercare = [
+      { name:"Production Migration", detail:"Per personalization time / Env", nonProd:0, prod:0.5, qty:0 },
+      { name:"Issue Resolution", detail:"This can Vary with reported issue / Env", nonProd:0, prod:4, qty:0 }
+    ];
+  }
+}
+
+async function loadUserConfig() {
+  try {
+    const res = await fetch(`${API_BASE}/configs/latest?user_id=${currentUser.user_id}`);
+    const data = await res.json();
+    if (Object.keys(data).length > 0) {
+      document.getElementById('customerName').value = data.customer_name;
+      const sel = JSON.parse(data.module_selection || '{}');
+      selectedModules = new Set(sel.selectedModules || []);
+      personalizationCounts = sel.personalizationCounts || {};
+      CONFIG = JSON.parse(data.config_data || '{}');
+    }
+  } catch (err) {
+    console.log('No saved config found');
+  }
+}
+
+// ======================
+// UI RENDERING
+// ======================
+function renderTabs(tabs) {
+  const container = document.getElementById('tabsContainer');
+  container.innerHTML = '';
+  
+  const tabLabels = {
+    selector: '1. Module Selection',
+    estimation: '2. Estimation Report',
+    admin: '3. 🔒 Admin Dashboard'
+  };
+  
+  tabs.forEach(tabId => {
+    const tab = document.createElement('div');
+    tab.className = 'tab';
+    tab.textContent = tabLabels[tabId];
+    tab.onclick = () => activateTab(tabId);
+    container.appendChild(tab);
+  });
+}
+
+function activateTab(id){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  
+  const tabs = Array.from(document.querySelectorAll('.tab'));
+  const idx = tabs.findIndex(t => t.textContent.includes(
+    id === 'selector' ? 'Module' : 
+    id === 'estimation' ? 'Estimation' : 'Admin'
+  ));
+  if(idx >= 0) tabs[idx].classList.add('active');
+  
+  document.getElementById(id).classList.add('active');
+  
+  if (id === 'admin' && currentUser.role === 'ADMIN') {
+    renderAdminDashboard();
+  }
+}
+
+function renderSelector(){
+  const container = document.getElementById('productContainer');
+  container.innerHTML = '';
+  updateSummary();
+
+  PRODUCTS.forEach(product => {
+    const productDiv = document.createElement('div');
+    productDiv.className = 'section';
+
+    const modulesInProduct = MODULES.filter(m => m.product === product.name);
+    
+    if (!personalizationCounts[product.name]) {
+      personalizationCounts[product.name] = 5;
+    }
+
+    const safeId = product.name.replace(/\s+/g, '_').replace(/&/g,'and');
+    
+    productDiv.innerHTML = `
+      <div class="section-header">${product.name} (Weight: ${product.weight})</div>
+      <div style="padding:12px 16px;background:#f9f9f9;">
+        <label style="font-weight:600;">Personalizations: 
+          <input type="number" min="0" value="${personalizationCounts[product.name]}" 
+            style="width:100px;margin-left:8px;"
+            onchange="updatePersonalization('${product.name}', this.value)">
+        </label>
+      </div>
+      <table>
+        <thead><tr><th style="width:50%">Module</th><th>Features</th><th>Selected</th></tr></thead>
+        <tbody id="mods_${safeId}"></tbody>
+      </table>`;
+    container.appendChild(productDiv);
+
+    const tbody = document.getElementById(`mods_${safeId}`);
+    modulesInProduct.forEach(mod => {
+      const isSelected = selectedModules.has(mod.name);
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td style="text-align:left;">${mod.name}</td>
+        <td>${mod.count}</td>
+        <td><button class="module-toggle-btn ${isSelected?'selected':'unselected'}" 
+          onclick="toggleModule('${mod.name.replace(/'/g,"\\'")}')">
+          ${isSelected ? '✓ Yes' : '✗ No'}
+        </button></td>`;
+      tbody.appendChild(row);
+    });
+  });
+}
+
+function toggleModule(moduleName) {
+  if (selectedModules.has(moduleName)) {
+    selectedModules.delete(moduleName);
+  } else {
+    selectedModules.add(moduleName);
+  }
+  renderSelector();
+  rebuildProductConfig();
+  renderEstimation();
+  saveConfigDebounced();
+}
+
+function updatePersonalization(productName, value) {
+  personalizationCounts[productName] = parseInt(value) || 0;
+  rebuildProductConfig();
+  renderEstimation();
+  saveConfigDebounced();
+}
+
+function updateSummary() {
+  document.getElementById('moduleCount').value = selectedModules.size;
+  const selectedProducts = new Set();
+  selectedModules.forEach(name => {
+    const mod = MODULES.find(m => m.name === name);
+    if (mod) selectedProducts.add(mod.product);
+  });
+  document.getElementById('productCount').value = selectedProducts.size;
+}
+
+function rebuildProductConfig(){
+  CONFIG.products = {};
+
+  const selectedProducts = new Set();
+  selectedModules.forEach(name => {
+    const mod = MODULES.find(m => m.name === name);
+    if (mod) selectedProducts.add(mod.product);
+  });
+
+  selectedProducts.forEach(productName => {
+    const product = PRODUCTS.find(p => p.name === productName);
+    let featureCount = 0;
+    MODULES.filter(m => m.product === productName).forEach(m => {
+      if (selectedModules.has(m.name)) featureCount += m.count;
+    });
+    const persCount = personalizationCounts[productName] || 0;
+
+    CONFIG.products[productName] = [
+      { name: "Features Enablement", detail: "Enabling Feature by Feature by setup, Profile option, Opt-in Enablement.", nonProd: 0.1, prod: 0.1, qty: featureCount },
+      { name: "Verification of Enabled Features at Config Level", detail: "Once All the features are enabled, verified all features enablement.", nonProd: 0.1, prod: 0.1, qty: featureCount },
+      { name: "Verification of Enabled Features at UI", detail: "Verification of enabled functionality by going into respective UI once all the features are enabled.", nonProd: 8 * product.weight, prod: 8 * product.weight, qty: 1 },
+      { name: "Unit Testing w/o Personalization", detail: "Testing of Std Process by creating transaction.", nonProd: 24 * product.weight, prod: 0, qty: 1 },
+      { name: "Comparison between Classic vs Redwood", detail: "Column by Column comparison between Classic and Redwood to ensure everything is covered.", nonProd: 16 * product.weight, prod: 0, qty: 1 },
+      { name: "Enablement of Personalization and Production Migration", detail: "This is per Personalization time / Env", nonProd: 2, prod: 1, qty: persCount },
+      { name: "Testing After Personalizations", detail: "This can Vary with no.of Features and business process and Complexity", nonProd: 40, prod: 0, qty: persCount > 0 ? 1 : 0 }
+    ];
+  });
+
+  let totalPers = 0;
+  selectedProducts.forEach(p => { totalPers += personalizationCounts[p] || 0; });
+  CONFIG.hypercare[0].qty = totalPers;
+  CONFIG.hypercare[1].qty = Math.max(3, Math.ceil(totalPers * 0.2));
+}
+
+function renderSection(parent,title,tasks,editable){
+  if(tasks.length===0) return;
+  const sec=document.createElement("div");
+  sec.className="section";
+  sec.innerHTML=`<div class="section-header">${title}</div>`;
+
+  let rows="";
+  tasks.forEach((t,i)=>{
+    const total=(t.nonProd+t.prod)*t.qty;
+    const sectionKey = title.replace(/[^a-zA-Z0-9]/g,'_');
+    rows+=`
+    <tr>
+      <td class="task-name">${t.name}</td>
+      <td class="task-details">${t.detail}</td>
+      <td>${editable?`<input type="number" step="0.1" value="${t.nonProd}" oninput="updateTask('${sectionKey}',${i},'nonProd',this.value)">`:t.nonProd.toFixed(1)}</td>
+      <td>${editable?`<input type="number" step="0.1" value="${t.prod}" oninput="updateTask('${sectionKey}',${i},'prod',this.value)">`:t.prod.toFixed(1)}</td>
+      <td>${editable?`<input type="number" value="${t.qty}" oninput="updateTask('${sectionKey}',${i},'qty',this.value)">`:t.qty}</td>
+      <td>${total.toFixed(1)}</td>
+      <td>${(total/2).toFixed(1)}</td>
+    </tr>`;
+  });
+
+  sec.innerHTML+=`
+  <table>
+    <thead>
+      <tr>
+        <th>Task</th>
+        <th>Details</th>
+        <th>Non-Prod</th>
+        <th>Prod</th>
+        <th>Qty</th>
+        <th>Total</th>
+        <th>CSU</th>
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+  parent.appendChild(sec);
+}
+
+function renderEstimation(){
+  const c=document.getElementById("formContainer");
+  c.innerHTML="";
+  renderSection(c,"Overview",CONFIG.overview,false);
+
+  Object.keys(CONFIG.products).forEach(productName => {
+    renderSection(c,`Product: ${productName}`, CONFIG.products[productName], false);
+  });
+
+  renderSection(c,"UAT and Migration, Hypercare",CONFIG.hypercare,false);
+}
+
+function renderAdminDashboard(){
+  // Render user list
+  const userListDiv = document.getElementById('userList');
+  userListDiv.innerHTML = '<div class="loading">Loading users...</div>';
+  
+  fetch(`${API_BASE}/users?user_id=${currentUser.user_id}`)
+    .then(res => res.json())
+    .then(users => {
+      if (users.error) {
+        userListDiv.innerHTML = `<div class="error-message">${users.error}</div>`;
+        return;
+      }
+      let html = '<table><thead><tr><th>User ID</th><th>Username</th><th>Name</th><th>Role</th><th>Created</th></tr></thead><tbody>';
+      users.forEach(u => {
+        html += `<tr>
+          <td>${u.user_id}</td>
+          <td>${u.username}</td>
+          <td>${u.full_name}</td>
+          <td>${u.role}</td>
+          <td>${new Date(u.created_at).toLocaleDateString()}</td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      userListDiv.innerHTML = html;
+    })
+    .catch(err => {
+      userListDiv.innerHTML = '<div class="error-message">Failed to load users</div>';
+      console.error(err);
+    });
+
+  // Render editable config
+  const c=document.getElementById("adminContainer");
+  c.innerHTML="";
+  renderSection(c,"Overview",CONFIG.overview,true);
+
+  Object.keys(CONFIG.products).forEach(productName => {
+    renderSection(c,`Product: ${productName}`, CONFIG.products[productName], true);
+  });
+
+  renderSection(c,"UAT and Migration, Hypercare",CONFIG.hypercare,true);
+}
+
+// ======================
+// DATA SYNC
+// ======================
+let saveTimeout = null;
+function saveConfigDebounced() {
+  if (saveTimeout) clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(saveConfig, 1000);
+}
+
+async function saveConfig() {
+  if (!currentUser) return;
+  
+  const payload = {
+    user_id: currentUser.user_id,
+    customer_name: document.getElementById('customerName').value,
+    module_selection: JSON.stringify({
+      selectedModules: Array.from(selectedModules),
+      personalizationCounts: { ...personalizationCounts }
+    }),
+    config_data: JSON.stringify(CONFIG)
+  };
+
+  try {
+    await fetch(`${API_BASE}/configs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(payload)
+    });
+  } catch (err) {
+    console.error('Auto-save failed:', err);
+  }
+}
+
+function updateTask(sectionKey,idx,field,value){
+  value = field==='qty' ? (parseInt(value)||0) : (parseFloat(value)||0);
+  
+  if(sectionKey==="Overview") {
+    CONFIG.overview[idx][field]=value;
+  } else if(sectionKey.includes("Hypercare")) {
+    CONFIG.hypercare[idx][field]=value;
+  } else if(sectionKey.startsWith("Product_")) {
+    const productName = sectionKey.replace("Product_", "").replace(/_/g, " ");
+    const matchingProduct = Object.keys(CONFIG.products).find(p => 
+      p.replace(/[^a-zA-Z0-9]/g,'_') === productName.replace(/[^a-zA-Z0-9]/g,'_')
+    );
+    if(matchingProduct && CONFIG.products[matchingProduct]) {
+      CONFIG.products[matchingProduct][idx][field] = value;
+    }
+  }
+  
+  renderEstimation();
+  if(currentUser && currentUser.role === 'ADMIN') renderAdminDashboard();
+  saveConfigDebounced();
+}
+
+// ======================
+// EXCEL EXPORT
+// ======================
+function downloadEstimation(){
+  const customerName = document.getElementById('customerName').value || 'Customer';
+  const wb=XLSX.utils.book_new();
+  const rows=[["Section","Task","Details","Non-Prod","Prod","Qty","Total","CSU"]];
+
+  CONFIG.overview.forEach(t=>{
+    const tot=(t.nonProd+t.prod)*t.qty;
+    rows.push(["Overview",t.name,t.detail,t.nonProd,t.prod,t.qty,tot,tot/2]);
+  });
+
+  Object.entries(CONFIG.products).forEach(([prodName, tasks])=>{
+    tasks.forEach(t=>{
+      const tot=(t.nonProd+t.prod)*t.qty;
+      rows.push([`Product: ${prodName}`,t.name,t.detail,t.nonProd,t.prod,t.qty,tot,tot/2]);
+    });
+  });
+
+  CONFIG.hypercare.forEach(t=>{
+    const tot=(t.nonProd+t.prod)*t.qty;
+    rows.push(["Hypercare",t.name,t.detail,t.nonProd,t.prod,t.qty,tot,tot/2]);
+  });
+
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),"Estimation");
+  XLSX.writeFile(wb,`${customerName}_Redwood_Estimation.xlsx`);
+}
+
+// ======================
+// AUTO-LOGIN IF SESSION EXISTS
+// ======================
+window.addEventListener('DOMContentLoaded', () => {
+  const savedUser = localStorage.getItem('redwoodUser');
+  if (savedUser) {
+    currentUser = JSON.parse(savedUser);
+    initializeApp();
+  }
+});
+</script>
+
+</body>
+</html>
